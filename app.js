@@ -428,6 +428,21 @@ function renderResult() {
   const role = el('div', 'role');
   role.append(el('p', 'eyebrow', 'Your calls look like a'), el('h3', '', ROLES[best][0]), el('p', '', ROLES[best][1]));
   c.append(role);
+  if (window.CRTrack) {
+    const mark = (i, t) => (state[i].correct ? '✓ ' : '✗ ') + t;
+    const v = state[4].answer;
+    c.append(window.CRTrack.attach({
+      activity: 'twitter', score, total: STEPS.length, role: ROLES[best][0],
+      answers: [
+        mark(0, ['Followed their steps', 'Hung up, called back'][state[0].answer] || ''),
+        mark(1, ['Page A', 'Page B'][state[1].answer] || ''),
+        mark(2, ['~10', '~100', '1,000+'][state[2].answer] || ''),
+        mark(3, (state[3].answer || []).join('')),
+        'Lockdown slider ' + v + ' (' + (v < 34 ? 'light' : v < 67 ? 'balanced' : 'strict') + ')',
+        mark(5, (state[5].answer || []).slice().sort().map(i => ['Can post', 'Old session rejected', 'No posts 10 min', 'No-key sign-in fails', 'Test reset works'][i]).join(' + ')),
+      ],
+    }));
+  }
 
   c.append(el('h3', 'shows', 'What the record shows'));
   const chain = el('ol', 'chain');
@@ -465,7 +480,7 @@ function renderResult() {
 
 nextBtn.addEventListener('click', () => {
   if (screen === 0) { screen = 1; render(); return; }
-  if (screen > STEPS.length) { screen = 0; state.forEach((s, i) => { state[i] = {}; }); render(); return; }
+  if (screen > STEPS.length) { if (window.CRTrack) window.CRTrack.flush(); screen = 0; state.forEach((s, i) => { state[i] = {}; }); render(); return; }
   const i = screen - 1, st = state[i];
   if (!st.revealed) {
     st.revealed = true;

@@ -312,6 +312,20 @@ function renderResult() {
   r.append(el('p', 'eyebrow', 'A role you might like'), el('h3', '', role.name), el('p', '', role.does));
   c.append(r);
 
+  if (window.CRTrack) {
+    const mark = (i, t) => (state[i].correct ? '✓ ' : '✗ ') + t;
+    c.append(window.CRTrack.attach({
+      activity: 'careers', score, total: SCORED, role: role.name,
+      answers: [
+        mark(0, ['Reset and read it', 'Checked first', 'Hung up'][state[0].answer] || ''),
+        mark(1, (state[1].answer || []).join(' / ')),
+        mark(2, (state[2].answer || []).slice().sort().map(i => ['Email', 'Marketing folder', 'Payroll', 'Admin control', 'Calendar'][i]).join(' + ')),
+        mark(3, ['Wait', 'Reset and block', 'Post names', 'Delete own copy'][state[3].answer] || ''),
+        'Liked most: ' + role.name,
+      ],
+    }));
+  }
+
   c.append(el('h3', 'shows', 'One common path'));
   const ladder = el('ol', 'ladder');
   [[0, 'Start here', 'Learn how computers, networks and people actually work.'],
@@ -350,7 +364,7 @@ function renderResult() {
 
 nextBtn.addEventListener('click', () => {
   if (screen === 0) { screen = 1; render(); return; }
-  if (screen > STEPS.length) { screen = 0; state = STEPS.map(() => ({})); render(); return; }
+  if (screen > STEPS.length) { if (window.CRTrack) window.CRTrack.flush(); screen = 0; state = STEPS.map(() => ({})); render(); return; }
   const i = screen - 1, s = STEPS[i], st = state[i];
   if (!s.pick && !st.revealed) {
     st.revealed = true;
