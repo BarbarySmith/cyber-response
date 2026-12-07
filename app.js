@@ -49,6 +49,7 @@ $('#sheetClose').addEventListener('click', closeSheet);
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
 
+
 // ---------- Choice helpers ----------
 function choiceGroup(options, st, onPick, cls = 'choice') {
   const wrap = el('div', 'choices');
@@ -126,6 +127,29 @@ const STEPS = [
     },
     check: st => st.answer === 1,
     verdict: { good: 'Right. Page B lives on a different address.', bad: 'Look at the address bar. Page B isn’t on the company’s own address.' },
+    after(box) {
+      const cards = box.querySelectorAll('.browser');
+      if (cards[0]) {
+        cards[0].classList.add('clue-real');
+        const u0 = cards[0].querySelector('.br-url');
+        if (u0) u0.innerHTML = 'https://vpn.<span class="dom-real">company.example</span>/login';
+        const b0 = cards[0].querySelector('.br-body');
+        if (b0 && !b0.querySelector('.br-clue')) {
+          const t0 = el('span', 'br-clue real', 'Real company domain ✓');
+          b0.append(t0);
+        }
+      }
+      if (cards[1]) {
+        cards[1].classList.add('clue-fake');
+        const u1 = cards[1].querySelector('.br-url');
+        if (u1) u1.innerHTML = 'https://<span class="dom-fake">vpn-company-helpdesk.example</span>/login';
+        const b1 = cards[1].querySelector('.br-body');
+        if (b1 && !b1.querySelector('.br-clue')) {
+          const t1 = el('span', 'br-clue fake', 'Look-alike domain ✕');
+          b1.append(t1);
+        }
+      }
+    },
     facts: [
       ['Employees were sent to a phishing site that looked identical to Twitter’s real VPN login page.', ['S1']],
       ['As employees typed their passwords, the attackers entered the same details on the real site at the same moment.', ['S1']],
@@ -292,7 +316,17 @@ const STEPS = [
       box.append(list);
     },
     check: st => [...st.answer].sort().join() === '1,3,4',
-    verdict: { good: 'Exactly. Old access fails, and real work still works.', bad: 'Close. Posting again or a quiet 10 minutes doesn’t prove stolen access is gone.' },
+    verdictFor(st) {
+      const ans = [...st.answer].sort();
+      if (ans.join() === '1,3,4') return 'Spot on. Old access fails, no-key logins fail, and real support work still works.';
+      if (ans.includes(1) && ans.includes(3) && !ans.includes(4) && !ans.includes(0) && !ans.includes(2)) {
+        return 'Almost—you proved the attacker is locked out (DENY / DENY), but missed the ALLOW check proving staff can still help real customers.';
+      }
+      if (ans.includes(0) || ans.includes(2)) {
+        return 'Careful—posting again or a quiet 10 minutes only shows the site is back up, not that stolen staff sessions are actually cut off.';
+      }
+      return 'Close. You need all three: old stolen session rejected, sign-in without a security key rejected, and an authorized test reset succeeding.';
+    },
     after(box, st) {
       const right = [1, 3, 4];
       box.querySelectorAll('.check').forEach((b, i) => {
@@ -318,16 +352,26 @@ const ROLES = {
 };
 
 // ---------- State and rendering ----------
-const stage = $('#stage'), nextBtn = $('#nextBtn'), backBtn = $('#backBtn');
-const TOTAL = STEPS.length + 1; // steps + result
+// Unified flow: 0 = Intro, 1 = Animated Briefing, 2..7 = Steps 1..6, 8 = Debrief
+const stage = $('#stage'), nextBtn = $('#nextBtn'), backBtn = $('#backBtn'), explainerNavBtn = $('#explainerNavBtn');
+const TOTAL = STEPS.length + 2; // briefing + 6 steps + result
 let screen = 0;
 const state = STEPS.map(() => ({}));
 
 function setProgress() {
   const p = $('#progress');
+  p.setAttribute('aria-valuemax', String(TOTAL));
   p.setAttribute('aria-valuenow', String(screen));
   $('#progressFill').style.width = (screen / TOTAL) * 100 + '%';
-  $('#stepLabel').textContent = screen === 0 ? 'Case file' : screen <= STEPS.length ? `Step ${screen} of ${STEPS.length}` : 'Debrief';
+  $('#stepLabel').textContent =
+    screen === 0 ? 'Case file' :
+    screen === 1 ? 'Briefing' :
+    screen <= STEPS.length + 1 ? `Step ${screen - 1} of ${STEPS.length}` :
+    'Debrief';
+  if (explainerNavBtn) {
+    explainerNavBtn.hidden = screen === 1;
+    explainerNavBtn.textContent = screen === 0 ? '▶ Briefing' : '↺ Briefing';
+  }
 }
 
 function transition(fn) {
@@ -336,10 +380,12 @@ function transition(fn) {
 }
 
 function render(focus = true) {
+  stage.classList.toggle('wide-stage', screen === 1);
   transition(() => {
     stage.innerHTML = '';
     if (screen === 0) renderIntro();
-    else if (screen <= STEPS.length) renderStep(screen - 1);
+    else if (screen === 1) renderBriefing();
+    else if (screen <= STEPS.length + 1) renderStep(screen - 2);
     else renderResult();
   });
   setProgress();
@@ -350,16 +396,61 @@ function render(focus = true) {
 
 function renderIntro() {
   const c = el('section', 'card intro');
-  const img = el('img', 'hero');
-  Object.assign(img, { src: 'transmission.webp', width: 1400, height: 781, alt: 'A masked figure at a desk in front of glowing monitors. This presenter character is fictional.' });
+  const hero = el('div', 'intro-schematic');
+  hero.innerHTML =
+    '<div class="intro-schematic-head"><span>CASE BRIEF · CSEC 111</span><span class="live-pill">SOCIAL ENGINEERING → INTERNAL TOOLS</span></div>' +
+    '<svg viewBox="0 0 640 138" width="100%" role="img" aria-label="Incident flow: fake IT phone call to 1,000+ staff with support tools to 130 targeted customer accounts">' +
+      '<line x1="176" y1="68" x2="232" y2="68" stroke="#7fe3c6" stroke-width="1.8" stroke-dasharray="5 4"/>' +
+      '<line x1="414" y1="68" x2="468" y2="68" stroke="#f2a093" stroke-width="1.8" stroke-dasharray="5 4"/>' +
+      '<rect x="8" y="20" width="168" height="96" rx="10" fill="#122230" stroke="#7fe3c6" stroke-width="1.6"/>' +
+      '<text x="92" y="47" text-anchor="middle" fill="#7fe3c6" font-size="10.5" font-weight="700" font-family="Consolas, monospace">01 · ENTRY</text>' +
+      '<text x="92" y="72" text-anchor="middle" fill="#eaf3f3" font-size="15" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">Fake IT Call</text>' +
+      '<text x="92" y="94" text-anchor="middle" fill="#a9bec6" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Spoofed VPN + MFA</text>' +
+      '<rect x="234" y="20" width="180" height="96" rx="10" fill="#122230" stroke="#f0c674" stroke-width="1.6"/>' +
+      '<text x="324" y="47" text-anchor="middle" fill="#f0c674" font-size="10.5" font-weight="700" font-family="Consolas, monospace">02 · REACH</text>' +
+      '<text x="324" y="72" text-anchor="middle" fill="#eaf3f3" font-size="15" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">1,000+ Staff Keys</text>' +
+      '<text x="324" y="94" text-anchor="middle" fill="#a9bec6" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Internal support tools</text>' +
+      '<rect x="470" y="20" width="162" height="96" rx="10" fill="#122230" stroke="#f2a093" stroke-width="1.6"/>' +
+      '<text x="551" y="47" text-anchor="middle" fill="#f2a093" font-size="10.5" font-weight="700" font-family="Consolas, monospace">03 · IMPACT</text>' +
+      '<text x="551" y="72" text-anchor="middle" fill="#eaf3f3" font-size="15" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">130 Accounts</text>' +
+      '<text x="551" y="94" text-anchor="middle" fill="#a9bec6" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">~$118K scam + DMs</text>' +
+    '</svg>';
+
   const h = el('h1', '', 'One phone call. 130 accounts.'); h.tabIndex = -1;
-  c.append(img, el('p', 'eyebrow', 'Twitter · July 14–15, 2020 · real incident'), h,
-    el('p', 'lede', 'Step into the 2020 Twitter breach. At each step you make a call, then see what actually happened.'));
+  const note = el('div', 'author-note');
+  note.append(
+    el('span', 'author-note-label', 'What stood out to me researching this'),
+    el('p', '', 'Attackers didn’t have to crack a single user’s password. A convincing phone call and overly broad internal support access were enough to override normal account protections.')
+  );
+  c.append(hero, el('p', 'eyebrow', 'Twitter · July 14–15, 2020 · real incident'), h,
+    el('p', 'lede', 'Start with a 3-minute plain-English animated briefing, then step into the incident and make the calls responders faced.'), note);
   const meta = el('ul', 'meta');
-  ['6 quick steps', 'About 4 minutes', 'Every fact links to its source'].forEach(t => meta.append(el('li', '', t)));
+  ['3-min animated briefing', '6 responder decisions', 'Every fact links to its source'].forEach(t => meta.append(el('li', '', t)));
   c.append(meta);
   stage.append(c);
-  nextBtn.textContent = 'Open the case file'; nextBtn.disabled = false;
+  nextBtn.textContent = 'Start the briefing'; nextBtn.disabled = false;
+}
+
+function renderBriefing() {
+  const c = el('section', 'card briefing-card');
+  const head = el('div', 'briefing-head');
+  const left = el('div');
+  left.append(el('p', 'eyebrow', 'Part 1 · Animated Briefing'));
+  const h = el('h2', '', 'How the breach happened'); h.tabIndex = -1;
+  left.append(h);
+  head.append(left, el('p', 'briefing-sub', 'Press Play for the narrated overview, or continue whenever you’re ready.'));
+
+  const wrap = el('div', 'inline-explainer-wrap');
+  const frame = el('iframe', 'inline-explainer-frame');
+  frame.title = 'Plain-English Animated Briefing';
+  frame.allow = 'autoplay';
+  if (window.__CYBER_EXPLAINER_SRCDOC__) frame.srcdoc = window.__CYBER_EXPLAINER_SRCDOC__;
+  else frame.src = 'explainer/index.html';
+  wrap.append(frame);
+
+  c.append(head, wrap);
+  stage.append(c);
+  nextBtn.textContent = 'Start the interactive →'; nextBtn.disabled = false;
 }
 
 function renderStep(i) {
@@ -394,7 +485,7 @@ function showReveal(i, box, revealBox, animate = true) {
   revealBox.innerHTML = '';
   const v = el('div', 'verdict ' + (s.tradeoff ? 'neutral' : st.correct ? 'good' : 'bad'));
   v.append(el('strong', '', s.tradeoff ? 'Your call' : st.correct ? 'Nice' : 'Not quite'),
-    el('span', '', s.tradeoff ? s.verdictFor(st) : st.correct ? s.verdict.good : s.verdict.bad));
+    el('span', '', s.verdictFor ? s.verdictFor(st) : st.correct ? s.verdict.good : s.verdict.bad));
   revealBox.append(v);
   if (s.reveal) s.reveal(revealBox);
   revealBox.append(el('h3', 'shows', 'What the record shows'));
@@ -412,27 +503,37 @@ function showReveal(i, box, revealBox, animate = true) {
 }
 
 function renderResult() {
-  const score = state.filter(s => s.correct).length;
+  const scoredSteps = STEPS.map((s, i) => ({ s, st: state[i] })).filter(x => !x.s.tradeoff);
+  const score = scoredSteps.filter(x => x.st.correct).length;
+  const totalScored = scoredSteps.length;
+  const vSlider = state[4].answer !== undefined ? state[4].answer : 50;
+  const stance = vSlider < 34 ? 'Light touch' : vSlider < 67 ? 'Balanced' : 'Strict lockdown';
+
   const c = el('section', 'card result');
   const h = el('h2', '', 'Case closed'); h.tabIndex = -1;
   c.append(el('p', 'eyebrow', 'Debrief'), h);
-  const ring = el('div', 'score');
-  ring.style.setProperty('--pct', (score / STEPS.length) * 100);
-  ring.append(el('b', '', `${score}/${STEPS.length}`), el('span', '', 'strong calls'));
-  c.append(ring);
 
   const ok = state.map(s => !!s.correct);
-  // Role match: weighted by which calls were strongest. Low scores land on help desk, where many careers start.
   const tally = { responder: ok[5] * 1.5 + 0.25, soc: ok[3] + ok[2] * 0.5, iam: ok[1] + ok[2], helpdesk: ok[0] + ok[1] * 0.5 };
   const best = score <= 2 ? 'helpdesk' : Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
-  const role = el('div', 'role');
-  role.append(el('p', 'eyebrow', 'Your calls look like a'), el('h3', '', ROLES[best][0]), el('p', '', ROLES[best][1]));
-  c.append(role);
+
+  const badge = el('div', 'badge-card');
+  const metrics = el('div', 'badge-metrics');
+  const mScore = el('div', 'badge-metric');
+  mScore.append(el('span', '', 'Factual calls'), el('strong', '', `${score} / ${totalScored}`));
+  const mStance = el('div', 'badge-metric');
+  mStance.append(el('span', '', 'Containment stance'), el('strong', 'amber', stance));
+  metrics.append(mScore, mStance);
+  const role = el('div', 'badge-role');
+  role.append(el('p', 'eyebrow', 'Your calls line up with'), el('h3', '', ROLES[best][0]), el('p', '', ROLES[best][1]));
+  badge.append(metrics, role);
+  c.append(badge);
+
   if (window.CRTrack) {
     const mark = (i, t) => (state[i].correct ? '✓ ' : '✗ ') + t;
-    const v = state[4].answer;
+    const v = vSlider;
     c.append(window.CRTrack.attach({
-      activity: 'twitter', score, total: STEPS.length, role: ROLES[best][0],
+      activity: 'twitter', score, total: totalScored, role: ROLES[best][0],
       answers: [
         mark(0, ['Followed their steps', 'Hung up, called back'][state[0].answer] || ''),
         mark(1, ['Page A', 'Page B'][state[1].answer] || ''),
@@ -443,6 +544,8 @@ function renderResult() {
       ],
     }));
   }
+
+  c.append(makeBonusVideoCard());
 
   c.append(el('h3', 'shows', 'What the record shows'));
   const chain = el('ol', 'chain');
@@ -473,15 +576,26 @@ function renderResult() {
   });
   src.append(ol);
   c.append(src);
-  c.append(el('p', 'foot', 'An educational project by Jacob Smith · CSEC 111, College of Western Idaho. The masked presenter is fictional; illustrations are labeled. Not affiliated with Twitter or X.'));
+  c.append(el('p', 'foot', 'An educational project by Jacob Smith · CSEC 111, College of Western Idaho. Illustrations are labeled. Not affiliated with Twitter or X.'));
   stage.append(c);
   nextBtn.textContent = 'Start over'; nextBtn.disabled = false;
 }
 
+if (explainerNavBtn) {
+  explainerNavBtn.addEventListener('click', () => { screen = 1; render(); });
+}
+
 nextBtn.addEventListener('click', () => {
   if (screen === 0) { screen = 1; render(); return; }
-  if (screen > STEPS.length) { if (window.CRTrack) window.CRTrack.flush(); screen = 0; state.forEach((s, i) => { state[i] = {}; }); render(); return; }
-  const i = screen - 1, st = state[i];
+  if (screen === 1) { screen = 2; render(); return; }
+  if (screen > STEPS.length + 1) {
+    if (window.CRTrack) window.CRTrack.flush();
+    screen = 0;
+    state.forEach((_, i) => { state[i] = {}; });
+    render();
+    return;
+  }
+  const i = screen - 2, st = state[i];
   if (!st.revealed) {
     st.revealed = true;
     showReveal(i, stage.querySelector('.interact'), stage.querySelector('.reveal'));

@@ -1,0 +1,1156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>July 2020 Twitter Breach — Plain-English Visual Explainer</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #090d12;
+  --panel: #0d131b;
+  --card: #0f151e;
+  --card-2: #151e2b;
+  --edge: #243242;
+  --edge-soft: #1a2433;
+  --ink: #e8edf4;
+  --muted: #94a3b8;
+  --dim: #64748b;
+  --mint: #22c55e;
+  --blue: #38bdf8;
+  --mint-ink: #041b0c;
+  --amber: #facc15;
+  --red: #f87171;
+  --focus: #facc15;
+  --mono: Consolas, "SFMono-Regular", Menlo, ui-monospace, monospace;
+  --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--mint); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.app {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 14px 16px 18px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Compact top bar */
+.hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--edge-soft);
+}
+.hdr-left { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.code {
+  font: 600 11.5px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--mint);
+  padding: 4px 8px;
+  border: 1px solid rgba(34, 197, 94, .36);
+  border-radius: 4px;
+  background: rgba(34, 197, 94, .10);
+  white-space: nowrap;
+}
+.code.amber { color: var(--amber); border-color: rgba(250, 204, 21, .38); background: rgba(250, 204, 21, .10); }
+.code.blue { color: var(--blue); border-color: rgba(56, 189, 248, .38); background: rgba(56, 189, 248, .10); }
+.code.red { color: var(--red); border-color: rgba(248, 113, 113, .38); background: rgba(248, 113, 113, .10); }
+.hdr-title { font-size: 16px; font-weight: 600; margin: 0; color: var(--ink); letter-spacing: -.01em; }
+.hdr-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.time-txt { font: 12px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.ghost-btn:hover { border-color: #3d6375; color: var(--ink); background: var(--card-2); }
+
+/* Equalizer */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; }
+.eq i { display: block; width: 2.5px; height: 4px; background: var(--mint); border-radius: 2px; animation: eqPulse .72s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: .16s; }
+.eq i:nth-child(3) { animation-delay: .32s; }
+.eq.paused i { animation: none; height: 3px; background: var(--dim); }
+@keyframes eqPulse { 0%, 100% { height: 3px; } 50% { height: 13px; } }
+
+/* Main Stage */
+.stage {
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 20px 22px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 360px;
+}
+.scene { display: none; animation: fadeUp .35s ease forwards; }
+.scene.active { display: block; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.split { display: grid; grid-template-columns: 1.3fr .95fr; gap: 22px; align-items: center; }
+@media (max-width: 780px) { .split { grid-template-columns: 1fr; } }
+
+.diagram-box {
+  background: var(--bg);
+  border: 1px solid var(--edge-soft);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.diagram-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.eyebrow {
+  font: 600 11px/1.2 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.eyebrow.mint { color: var(--mint); }
+.eyebrow.amber { color: var(--amber); }
+.eyebrow.blue { color: var(--blue); }
+.eyebrow.red { color: var(--red); }
+
+.copy h2 { font-size: clamp(20px, 2.8vw, 25px); line-height: 1.18; letter-spacing: -.015em; margin: 6px 0 10px; font-weight: 700; }
+.copy p { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+.copy p strong { color: var(--ink); font-weight: 600; }
+
+.pair-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.note { border-top: 2px solid var(--edge); padding-top: 8px; }
+.note.mint { border-top-color: var(--mint); }
+.note.red { border-top-color: var(--red); }
+.note.amber { border-top-color: var(--amber); }
+.note-k { font: 600 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.note-v { font-size: 13.5px; font-weight: 600; color: var(--ink); margin-top: 4px; }
+.note-s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+/* SVG line motion */
+@keyframes dashMove { to { stroke-dashoffset: -28; } }
+.dash-flow { stroke-dasharray: 5 5; animation: dashMove 1.1s linear infinite; }
+@keyframes ringOut { 0% { transform: scale(.94); opacity: .7; } 100% { transform: scale(1.2); opacity: 0; } }
+.ring-out { transform-box: fill-box; transform-origin: center; animation: ringOut 2.2s ease-out infinite; }
+@keyframes subtleShake { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(-10deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(6deg); } }
+.shake { transform-box: fill-box; transform-origin: center; animation: subtleShake 1.3s ease-in-out infinite; }
+
+/* Scene 2: 4-step strip */
+.steps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+@media (max-width: 780px) { .steps-grid { grid-template-columns: repeat(2, 1fr); } }
+.step-card {
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--edge-soft);
+  border-radius: 9px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.step-card:hover { border-color: var(--edge); }
+.step-card.lit { border-color: var(--blue); background: rgba(56, 189, 248, .08); transform: translateY(-2px); }
+.step-card.lit-red { border-color: var(--red); background: rgba(248, 113, 113, .09); transform: translateY(-2px); }
+.step-top { display: flex; align-items: center; justify-content: space-between; }
+.step-num { font: 600 11px/1 var(--mono); color: var(--dim); letter-spacing: .08em; }
+.step-card.lit .step-num { color: var(--blue); }
+.step-card.lit-red .step-num { color: var(--red); }
+.step-card h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.step-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.detail-strip {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-left: 3px solid var(--mint);
+  border-radius: 0 8px 8px 0;
+}
+.detail-strip.danger { border-left-color: var(--red); }
+.detail-strip strong { display: block; font-size: 14px; color: var(--ink); margin-bottom: 2px; }
+.detail-strip span { font-size: 13.5px; color: var(--muted); }
+
+/* Scene 3: 130 dot matrix */
+.dot-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; margin: 10px 0 12px; }
+.dot { width: 100%; aspect-ratio: 1; border-radius: 50%; transition: background-color .22s, opacity .22s, transform .22s; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.f-btn {
+  background: var(--card-2);
+  border: 1px solid var(--edge);
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.f-btn.on { background: var(--mint); border-color: var(--mint); color: var(--mint-ink); font-weight: 700; }
+.stat-list { display: flex; flex-direction: column; gap: 8px; }
+.stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--edge-soft);
+  border-radius: 8px;
+}
+.stat-row-title { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.stat-row-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.stat-num { font: 700 22px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--mint); }
+.stat-num.amber { color: var(--amber); }
+.stat-num.red { color: var(--red); }
+
+/* Scene 4: Timeline */
+.tl-track { height: 5px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin: 10px 0 16px; }
+.tl-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--red), var(--mint)); width: 12%; transition: width .25s ease; }
+.tl-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 720px) { .tl-cols { grid-template-columns: 1fr; } }
+.tl-node { padding: 12px 14px; background: var(--bg); border: 1px solid var(--edge-soft); border-radius: 8px; transition: border-color .25s, opacity .25s; }
+.tl-node.lit { border-color: var(--amber); opacity: 1; }
+.tl-node.lit-mint { border-color: var(--mint); opacity: 1; }
+.tl-node.dim { opacity: .55; }
+.tl-time { font: 700 13px/1 var(--mono); color: var(--amber); }
+.tl-node.lit-mint .tl-time { color: var(--mint); }
+.tl-node h3 { margin: 6px 0 4px; font-size: 14px; color: var(--ink); }
+.tl-node p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.callout-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+@media (max-width: 720px) { .callout-pair { grid-template-columns: 1fr; } }
+.callout { padding: 12px 14px; background: var(--bg); border-left: 3px solid var(--red); border-radius: 0 8px 8px 0; }
+.callout.amber { border-left-color: var(--amber); }
+.callout strong { display: block; font-size: 13.5px; color: var(--ink); margin: 3px 0; }
+.callout p { margin: 0; font-size: 12.5px; color: var(--muted); }
+
+/* Scene 5: Priority bars */
+.score-item { margin-bottom: 14px; }
+.score-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.score-val { font: 700 13px/1 var(--mono); color: var(--mint); }
+.score-bar { height: 7px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.score-fill { height: 100%; background: var(--mint); border-radius: 999px; }
+.score-fill.dim { background: var(--dim); }
+.gap-note { padding: 10px 12px; background: var(--bg); border-left: 3px solid var(--amber); border-radius: 0 6px 6px 0; font-size: 12.5px; color: var(--muted); }
+.gap-note strong { color: var(--amber); }
+
+/* Scene 6: 3 Gates */
+.gates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 12px 0; }
+@media (max-width: 720px) { .gates { grid-template-columns: 1fr; } }
+.gate { padding: 14px; background: var(--bg); border: 1px solid var(--edge-soft); border-radius: 9px; transition: border-color .25s, opacity .25s; }
+.gate.deny { border-color: var(--red); }
+.gate.allow { border-color: var(--mint); }
+.gate.wait { opacity: .6; }
+.gate-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.gate-badge { font: 700 11px/1 var(--mono); padding: 4px 7px; border-radius: 4px; background: var(--card-2); color: var(--muted); letter-spacing: .05em; }
+.gate.deny .gate-badge { background: rgba(248, 113, 113, .16); color: var(--red); }
+.gate.allow .gate-badge { background: rgba(34, 197, 94, .16); color: var(--mint); }
+.gate h3 { margin: 0 0 4px; font-size: 14px; color: var(--ink); }
+.gate p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge-soft);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.status-left { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+.status-dot.ok { background: var(--mint); }
+
+/* Unified bottom player deck */
+.deck {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.caption-bar {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--edge-soft);
+  font-size: 13.5px;
+  color: #cfe0e5;
+  line-height: 1.5;
+}
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  padding: 10px 16px 6px;
+}
+.chap-btn { background: none; border: 0; padding: 0; text-align: left; }
+.chap-track { height: 4px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-bottom: 5px; }
+.chap-fill { height: 100%; width: 0%; background: var(--mint); }
+.chap-lbl { display: block; font: 500 10.5px/1.2 var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chap-btn.cur .chap-lbl { color: var(--ink); font-weight: 600; }
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px 12px;
+}
+.ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 15px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.play-btn:hover { filter: brightness(1.06); }
+.play-btn.playing { background: var(--card-2); color: var(--ink); border: 1px solid var(--edge); }
+.seg-wrap { display: inline-flex; background: var(--bg); border: 1px solid var(--edge-soft); border-radius: 6px; padding: 2px; }
+.spd-btn { background: transparent; border: 0; color: var(--muted); font: 600 11.5px/1 var(--mono); padding: 5px 8px; border-radius: 4px; }
+.spd-btn.on { background: var(--card-2); color: var(--ink); }
+
+/* Glossary modal sheet (matches cyber-response Source sheet) */
+.sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(6, 12, 18, .78);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.sheet[hidden] { display: none; }
+.sheet-card {
+  width: min(640px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 20px;
+}
+.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.term-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 600px) { .term-list { grid-template-columns: 1fr; } }
+.term-item { padding: 11px 12px; background: var(--bg); border: 1px solid var(--edge-soft); border-radius: 8px; }
+.term-item strong { display: block; font-size: 13px; color: var(--mint); margin-bottom: 3px; }
+.term-item span { font-size: 12.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Compact Header -->
+  <header class="hdr">
+    <div class="hdr-left">
+      <span id="stageCode" class="code">01 / INCIDENT</span>
+      <h1 id="stageTitle" class="hdr-title">The hotel master key</h1>
+    </div>
+    <div class="hdr-right">
+      <span id="audioEq" class="eq paused" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span id="timeReadout" class="time-txt">0:00 / 0:27</span>
+      <a id="backToCaseLink" href="../" class="ghost-btn">← Case</a>
+      <button id="glossaryBtn" type="button" class="ghost-btn">Terms</button>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="stage">
+
+    <!-- SCENE 1 -->
+    <section id="scene-0" class="scene active" aria-label="Scene 1: The hotel master key">
+      <div class="split">
+        <div class="diagram-box">
+          <div class="diagram-head">
+            <span id="s1ModeLabel" class="eyebrow mint">Normal reach · front-desk master key</span>
+            <button id="s1ToggleBtn" type="button" class="ghost-btn">Switch view</button>
+          </div>
+          <svg viewBox="0 0 500 245" width="100%" role="img" aria-label="One support login connecting to five customer account capabilities">
+            <g id="s1Lines" stroke="#22c55e" stroke-width="1.6" fill="none" opacity="0.72">
+              <path d="M 150 122 C 225 122, 248 34, 328 34" class="dash-flow" />
+              <path d="M 150 122 C 225 122, 248 78, 328 78" class="dash-flow" />
+              <path d="M 150 122 L 328 122" class="dash-flow" />
+              <path d="M 150 122 C 225 122, 248 166, 328 166" class="dash-flow" />
+              <path d="M 150 122 C 225 122, 248 210, 328 210" class="dash-flow" />
+            </g>
+            <circle id="s1Pulse" cx="88" cy="122" r="42" fill="none" stroke="#22c55e" stroke-width="1.5" class="ring-out" />
+            <rect id="s1CoreRect" x="24" y="80" width="128" height="84" rx="8" fill="#0f151e" stroke="#22c55e" stroke-width="1.8" />
+            <text id="s1CoreIcon" x="88" y="114" text-anchor="middle" fill="#eaf3f3" font-size="15" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">1 Staff Key</text>
+            <text x="88" y="133" text-anchor="middle" fill="#9eb5be" font-size="10.5" font-family="Segoe UI, system-ui, sans-serif">Internal support tools</text>
+            <text id="s1CoreBadge" x="88" y="152" text-anchor="middle" fill="#22c55e" font-size="9.5" font-weight="600" font-family="Consolas, monospace">AUTHORIZED</text>
+
+            <g>
+              <g transform="translate(328, 19)"><rect width="152" height="30" rx="6" fill="#0f151e" stroke="#243242" stroke-width="1.2" class="s1-acct-box"/><circle cx="15" cy="15" r="4" fill="#22c55e" class="s1-acct-dot"/><text x="27" y="19" fill="#eaf3f3" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Verified accounts</text></g>
+              <g transform="translate(328, 63)"><rect width="152" height="30" rx="6" fill="#0f151e" stroke="#243242" stroke-width="1.2" class="s1-acct-box"/><circle cx="15" cy="15" r="4" fill="#22c55e" class="s1-acct-dot"/><text x="27" y="19" fill="#eaf3f3" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Public posts</text></g>
+              <g transform="translate(328, 107)"><rect width="152" height="30" rx="6" fill="#0f151e" stroke="#243242" stroke-width="1.2" class="s1-acct-box"/><circle cx="15" cy="15" r="4" fill="#22c55e" class="s1-acct-dot"/><text x="27" y="19" fill="#eaf3f3" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Private messages</text></g>
+              <g transform="translate(328, 151)"><rect width="152" height="30" rx="6" fill="#0f151e" stroke="#243242" stroke-width="1.2" class="s1-acct-box"/><circle cx="15" cy="15" r="4" fill="#22c55e" class="s1-acct-dot"/><text x="27" y="19" fill="#eaf3f3" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Account archives</text></g>
+              <g transform="translate(328, 195)"><rect width="152" height="30" rx="6" fill="#0f151e" stroke="#243242" stroke-width="1.2" class="s1-acct-box"/><circle cx="15" cy="15" r="4" fill="#22c55e" class="s1-acct-dot"/><text x="27" y="19" fill="#eaf3f3" font-size="11.5" font-family="Segoe UI, system-ui, sans-serif">Password resets</text></g>
+            </g>
+          </svg>
+        </div>
+        <div class="copy">
+          <span class="eyebrow mint">July 14–15, 2020 · Core idea</span>
+          <h2>One stolen employee login unlocked customer accounts.</h2>
+          <p>Over 1,000 Twitter employees had access to internal account tools—like a hotel where over a thousand front-desk workers carry a master key. Attackers only needed to steal one.</p>
+          <div class="pair-notes">
+            <div class="note mint">
+              <div class="note-k">Entry point</div>
+              <div class="note-v">Phone phishing</div>
+              <div class="note-s">Tricked staff over the phone</div>
+            </div>
+            <div class="note red">
+              <div class="note-k">Blast radius</div>
+              <div class="note-v">Support tools</div>
+              <div class="note-s">Gave reach to customer accounts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 2 -->
+    <section id="scene-1" class="scene" aria-label="Scene 2: Four simple moves">
+      <div class="diagram-head">
+        <span class="eyebrow">No movie-style code hack · Click any step to inspect</span>
+        <span id="s2RoleBadge" class="eyebrow mint">Step 1 of 4 · Getting in</span>
+      </div>
+      <div class="steps-grid">
+        <button type="button" data-chain="0" class="step-card">
+          <div class="step-top">
+            <span class="step-num">01 / CALL</span>
+            <svg id="chainIcon0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          </div>
+          <h3>Fake IT phone call</h3>
+          <p>Callers posed as Twitter's own IT help desk to win trust.</p>
+        </button>
+
+        <button type="button" data-chain="1" class="step-card">
+          <div class="step-top">
+            <span class="step-num">02 / FAKE VPN</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <h3>Look-alike login page</h3>
+          <p>A spoofed VPN sign-in (the private work tunnel) captured passwords.</p>
+        </button>
+
+        <button type="button" data-chain="2" class="step-card">
+          <div class="step-top">
+            <span class="step-num">03 / MFA TAP</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <h3>Phone prompt approved</h3>
+          <p>When phones popped up a security check, a few workers tapped approve.</p>
+        </button>
+
+        <button type="button" data-chain="3" class="step-card">
+          <div class="step-top">
+            <span class="step-num">04 / TOOLS</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </div>
+          <h3>Support-tool takeover</h3>
+          <p>Attackers reached internal account tools and took over customer accounts.</p>
+        </button>
+      </div>
+
+      <div id="s2DetailStrip" class="detail-strip">
+        <div>
+          <strong id="s2DetailTitle">01 · Callers posed as Twitter's IT help desk</strong>
+          <span id="s2DetailBody">Like someone calling your office pretending to be building maintenance—no software was cracked; they persuaded real people on the phone.</span>
+        </div>
+        <span id="s2PhaseTag" class="eyebrow">Entry point</span>
+      </div>
+    </section>
+
+    <!-- SCENE 3 -->
+    <section id="scene-2" class="scene" aria-label="Scene 3: The numbers overlap">
+      <div class="split">
+        <div class="diagram-box">
+          <div class="diagram-head">
+            <span class="eyebrow amber">130 targeted accounts · 1 dot = 1 account</span>
+            <span id="s3CountPill" class="eyebrow">Overlap view</span>
+          </div>
+          <div id="accountGrid" class="dot-grid" aria-label="130 targeted accounts grid"></div>
+          <div class="filter-row">
+            <button type="button" data-impact="all" class="f-btn on">Overlap</button>
+            <button type="button" data-impact="targeted" class="f-btn">130 Targeted</button>
+            <button type="button" data-impact="tweets" class="f-btn">45 Tweeted</button>
+            <button type="button" data-impact="dms" class="f-btn">36 DMs</button>
+            <button type="button" data-impact="data" class="f-btn">7 Data</button>
+          </div>
+        </div>
+
+        <div class="stat-list">
+          <span class="eyebrow">Twitter July 30 update · ~$118,000 in Bitcoin stolen · Groups overlap</span>
+          <div class="stat-row">
+            <div>
+              <div class="stat-row-title">Accounts targeted</div>
+              <div class="stat-row-sub">Total scope (Twitter's exact word)</div>
+            </div>
+            <span class="stat-num amber">130</span>
+          </div>
+          <div class="stat-row">
+            <div>
+              <div class="stat-row-title">Used to send scam tweets</div>
+              <div class="stat-row-sub">Integrity · Can you trust who wrote it?</div>
+            </div>
+            <span class="stat-num">45</span>
+          </div>
+          <div class="stat-row">
+            <div>
+              <div class="stat-row-title">Private DM inboxes accessed</div>
+              <div class="stat-row-sub">Confidentiality · Private chats exposed</div>
+            </div>
+            <span class="stat-num red">36</span>
+          </div>
+          <div class="stat-row">
+            <div>
+              <div class="stat-row-title">Full account data downloaded</div>
+              <div class="stat-row-sub">Confidentiality · Account archives exported</div>
+            </div>
+            <span class="stat-num red">7</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 4 -->
+    <section id="scene-3" class="scene" aria-label="Scene 4: Recovery had a public cost">
+      <div class="diagram-head">
+        <span class="eyebrow amber">July 15, 2020 · Eastern Time (ET)</span>
+        <span class="eyebrow">Availability · Can people use the service when it matters?</span>
+      </div>
+      <div class="tl-track"><div id="s4TimelineBar" class="tl-fill"></div></div>
+      <div class="tl-cols">
+        <div id="s4Node0" class="tl-node lit">
+          <div class="tl-time">5:45 PM ET</div>
+          <h3>Public acknowledgment</h3>
+          <p>Twitter publicly confirmed it was investigating a security incident.</p>
+        </div>
+        <div id="s4Node1" class="tl-node dim">
+          <div class="tl-time">6:18 PM ET</div>
+          <h3>Posting freeze confirmed</h3>
+          <p>Many verified accounts were blocked from tweeting to halt the scam.</p>
+        </div>
+        <div id="s4Node2" class="tl-node dim">
+          <div class="tl-time">8:41 PM ET</div>
+          <h3>Most could post again</h3>
+          <p>Twitter reported most accounts could resume normal posting.</p>
+        </div>
+      </div>
+      <div class="callout-pair">
+        <div class="callout">
+          <span class="eyebrow red">Collateral cost</span>
+          <strong>Tornado advisory blocked</strong>
+          <p>During the posting freeze, the National Weather Service couldn't tweet a tornado advisory.</p>
+        </div>
+        <div class="callout amber">
+          <span class="eyebrow amber">Key distinction</span>
+          <strong>Back online ≠ intruders locked out</strong>
+          <p>Resumed posting proves service availability—not that stolen staff access was revoked.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 5 -->
+    <section id="scene-4" class="scene" aria-label="Scene 5: Fix the front door first">
+      <div class="split">
+        <div class="copy">
+          <span class="eyebrow mint">Risk score · Likelihood × Impact (1–3 scale)</span>
+          <h2>Start at the front door they walked through.</h2>
+          <div class="score-item">
+            <div class="score-top"><span>Employee sign-in compromise</span><span class="score-val">3 × 3 = 9/9</span></div>
+            <div class="score-bar"><div class="score-fill" style="width:100%"></div></div>
+          </div>
+          <div class="score-item">
+            <div class="score-top"><span>Support-tool privilege misuse</span><span class="score-val" style="color:var(--muted)">2 × 3 = 6/9</span></div>
+            <div class="score-bar"><div class="score-fill dim" style="width:66.7%"></div></div>
+          </div>
+          <div class="gap-note">
+            <strong>What security keys alone don't fix:</strong> already-active sessions sitting inside the network, or overly broad staff permissions (least privilege).
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <div class="diagram-head">
+            <span class="eyebrow mint">Physical security key · Checks the real door lock</span>
+          </div>
+          <svg viewBox="0 0 420 225" width="100%" role="img" aria-label="Physical security key rejecting a fake login site and allowing the real site">
+            <rect x="14" y="76" width="118" height="72" rx="8" fill="#0f151e" stroke="#22c55e" stroke-width="1.8"/>
+            <text x="73" y="106" text-anchor="middle" fill="#eaf3f3" font-size="13" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">Security Key</text>
+            <text x="73" y="124" text-anchor="middle" fill="#9eb5be" font-size="10" font-family="Segoe UI, system-ui, sans-serif">Verifies real site</text>
+            <text x="73" y="139" text-anchor="middle" fill="#22c55e" font-size="9.5" font-family="Consolas, monospace">PHISH-RESISTANT</text>
+
+            <path d="M 132 98 C 185 98, 195 50, 246 50" stroke="#f87171" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/>
+            <circle cx="192" cy="70" r="12" fill="#2b1215" stroke="#f87171" stroke-width="1.6"/>
+            <text x="192" y="75" text-anchor="middle" fill="#f87171" font-size="13" font-weight="700">×</text>
+            <rect x="248" y="20" width="156" height="60" rx="8" fill="#0f151e" stroke="#f87171" stroke-width="1.5"/>
+            <text x="326" y="45" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">Fake VPN page</text>
+            <text x="326" y="63" text-anchor="middle" fill="#9eb5be" font-size="10" font-family="Consolas, monospace">WRONG LOCK · BLOCKED</text>
+
+            <path d="M 132 126 C 185 126, 195 174, 246 174" stroke="#22c55e" stroke-width="2" fill="none" class="dash-flow"/>
+            <circle cx="192" cy="154" r="12" fill="#0a2415" stroke="#22c55e" stroke-width="1.6"/>
+            <text x="192" y="159" text-anchor="middle" fill="#22c55e" font-size="13" font-weight="700">✓</text>
+            <rect x="248" y="144" width="156" height="60" rx="8" fill="#0f151e" stroke="#22c55e" stroke-width="1.5"/>
+            <text x="326" y="169" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700" font-family="Segoe UI, system-ui, sans-serif">Real company site</text>
+            <text x="326" y="187" text-anchor="middle" fill="#9eb5be" font-size="10" font-family="Consolas, monospace">REAL LOCK · ALLOWED</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 6 -->
+    <section id="scene-5" class="scene" aria-label="Scene 6: Test the locks before reopening">
+      <div class="diagram-head">
+        <div>
+          <span class="eyebrow mint">Before restoring privileged access · 3 required checks</span>
+        </div>
+        <button id="s6RerunBtn" type="button" class="ghost-btn">Re-run checks</button>
+      </div>
+
+      <div class="gates">
+        <div id="gate0" class="gate wait">
+          <div class="gate-top">
+            <span class="eyebrow">01 · Old session</span>
+            <span id="gateBadge0" class="gate-badge">TESTING</span>
+          </div>
+          <h3>Old stolen session fails</h3>
+          <p>A revoked session must bounce on retry (sample lab log: record R03 revokes session S42, and P04 confirms S42 is rejected).</p>
+        </div>
+
+        <div id="gate1" class="gate wait">
+          <div class="gate-top">
+            <span class="eyebrow">02 · No key</span>
+            <span id="gateBadge1" class="gate-badge">TESTING</span>
+          </div>
+          <h3>Password-only fails</h3>
+          <p>Any sign-in attempt without a registered physical security key must be rejected.</p>
+        </div>
+
+        <div id="gate2" class="gate wait">
+          <div class="gate-top">
+            <span class="eyebrow">03 · Real staff</span>
+            <span id="gateBadge2" class="gate-badge">TESTING</span>
+          </div>
+          <h3>Authorized reset works</h3>
+          <p>An authorized worker completes a test reset, proving staff can still help customers.</p>
+        </div>
+      </div>
+
+      <div class="status-line">
+        <div class="status-left">
+          <span id="s6StatusDot" class="status-dot"></span>
+          <span id="s6StatusText">Testing recovery gate 1 of 3...</span>
+        </div>
+        <span>Sources: NYDFS investigation · Twitter July 30 update · DOJ sentencing release</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Unified Player Deck -->
+  <footer class="deck">
+    <div id="narrationText" class="caption-bar"></div>
+    <div id="chapterBar" class="chapters" role="tablist" aria-label="Explainer chapters"></div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <button id="playPauseBtn" type="button" class="play-btn">
+          <svg id="playSvg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span id="playPauseLabel">Play with Voiceover</span>
+        </button>
+        <button id="prevBtn" type="button" class="ghost-btn">← Prev</button>
+        <button id="nextBtn" type="button" class="ghost-btn">Next →</button>
+        <button id="restartBtn" type="button" class="ghost-btn" title="Restart (R)">Restart</button>
+      </div>
+      <div class="ctrl-group">
+        <div class="seg-wrap" role="group" aria-label="Playback speed">
+          <button type="button" data-speed="0.75" class="spd-btn">0.75x</button>
+          <button type="button" data-speed="1" class="spd-btn on">1x</button>
+          <button type="button" data-speed="1.5" class="spd-btn">1.5x</button>
+        </div>
+        <button id="soundBtn" type="button" class="ghost-btn">Voice: On</button>
+      </div>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Plain-English Terms Sheet -->
+<div id="glossaryModal" class="sheet" role="dialog" aria-modal="true" aria-label="Plain-English terms" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <span class="eyebrow mint">Plain-English Terms</span>
+      <button id="closeGlossaryBtn" type="button" class="ghost-btn">Close</button>
+    </div>
+    <div class="term-list">
+      <div class="term-item"><strong>Phone phishing (vishing)</strong><span>A scam phone call pretending to be IT support to trick someone into handing over login access.</span></div>
+      <div class="term-item"><strong>VPN</strong><span>The private digital tunnel employees log into so they can reach internal tools from home.</span></div>
+      <div class="term-item"><strong>MFA prompt</strong><span>A second check after a password—like a phone pop-up asking you to confirm a login.</span></div>
+      <div class="term-item"><strong>Integrity / Confidentiality / Availability</strong><span>Can you trust what's posted? Are private messages kept private? Does the service work when needed?</span></div>
+      <div class="term-item"><strong>Registered security key</strong><span>A physical key that checks the real website address before unlocking, defeating look-alike sites.</span></div>
+      <div class="term-item"><strong>Session revocation</strong><span>Kicking an already-logged-in session out—like deactivating a stolen hotel keycard.</span></div>
+    </div>
+  </div>
+</div>
+
+<audio id="narratorAudio" preload="auto"></audio>
+
+<script>
+(function () {
+  const SCENE_AUDIO = [
+    "audio/scene_1_setup.mp3",
+    "audio/scene_2_chain.mp3",
+    "audio/scene_3_impact.mp3",
+    "audio/scene_4_cost.mp3",
+    "audio/scene_5_priority.mp3",
+    "audio/scene_6_proof.mp3"
+  ];
+
+  const SCENES = [
+    {
+      id: 'scene-0',
+      code: '01 / INCIDENT',
+      codeCls: 'code blue',
+      shortLabel: '01 Master Key',
+      title: 'The hotel master key',
+      duration: 33200,
+      narration: 'Picture a hotel where over 1,000 front-desk workers carry a master key—and a stranger steals just one. On July 14–15, 2020, attackers tricked Twitter employees over the phone, got past their login, and walked straight into internal support tools.'
+    },
+    {
+      id: 'scene-1',
+      code: '02 / INCIDENT',
+      codeCls: 'code blue',
+      shortLabel: '02 Four Moves',
+      title: 'How the break-in happened',
+      duration: 32900,
+      narration: 'Callers posed as Twitter\'s IT help desk, sent workers to a look-alike VPN login page to grab passwords, and got a few employees to approve a phone security pop-up. That put attackers directly inside internal account tools.'
+    },
+    {
+      id: 'scene-2',
+      code: '03 / IMPACT',
+      codeCls: 'code amber',
+      shortLabel: '03 The Numbers',
+      title: 'Overlapping account damage',
+      duration: 34400,
+      narration: 'Twitter reported 130 accounts targeted: 45 tweeted Bitcoin scams (~$118,000 stolen, hitting integrity), 36 private DM inboxes were accessed, and 7 full account archives were downloaded (confidentiality). Those groups overlap inside the 130.'
+    },
+    {
+      id: 'scene-3',
+      code: '04 / IMPACT',
+      codeCls: 'code amber',
+      shortLabel: '04 Public Cost',
+      title: 'Recovery had a public cost',
+      duration: 33900,
+      narration: 'On July 15 (ET), Twitter acknowledged the issue at 5:45 p.m., froze posting for many verified accounts at 6:18 p.m., and restored most posting at 8:41 p.m. That freeze also blocked a National Weather Service tornado advisory—showing the availability cost.'
+    },
+    {
+      id: 'scene-4',
+      code: '05 / PRIORITY',
+      codeCls: 'code blue',
+      shortLabel: '05 First Fix',
+      title: 'Fix the front door first',
+      duration: 36000,
+      narration: 'Employee sign-in scored 9/9 (likelihood × impact) as the documented entry point, versus 6/9 for tool misuse. Pilot registered security keys—a key that only fits the real site—while handling active sessions and broad permissions separately.'
+    },
+    {
+      id: 'scene-5',
+      code: '06 / PROOF',
+      codeCls: 'code',
+      shortLabel: '06 Proof',
+      title: 'Test the locks: DENY / DENY / ALLOW',
+      duration: 36400,
+      narration: 'Before restoring privileged access, verify three checks: DENY the old stolen session (like lab R03 revoking S42 and P04 rejecting it), DENY sign-in without a registered key, and ALLOW an authorized test reset so staff can still help customers.'
+    }
+  ];
+
+  const CHAIN_DETAILS = [
+    { title: '01 · Callers posed as Twitter\'s IT help desk', body: 'Like someone calling your office pretending to be building maintenance—no software was cracked; they persuaded real people on the phone.', phase: 'Entry point', danger: false },
+    { title: '02 · A look-alike VPN page stole passwords', body: 'A VPN is the private tunnel staff use to log in from home. Attackers built a spoofed login page and collected the passwords workers typed.', phase: 'Entry point', danger: false },
+    { title: '03 · A few workers tapped "Approve" on a phone prompt', body: 'Multi-factor auth sent a confirmation pop-up to employees\' phones. Thinking IT was helping them, some tapped approve.', phase: 'Entry point', danger: false },
+    { title: '04 · Internal support tools unlocked customer accounts', body: 'The staff login was just the front door. Reaching internal support tools handed attackers the master key to take over customer accounts.', phase: 'Blast radius', danger: true }
+  ];
+
+  const state = {
+    sceneIndex: 0,
+    isPlaying: false,
+    elapsed: 0,
+    speed: 1,
+    rafId: null,
+    lastTs: null,
+    s1BreachManual: null,
+    s2ManualStep: null,
+    s3Filter: 'all',
+    voiceEnabled: true
+  };
+
+  const narratorAudio = document.getElementById('narratorAudio');
+  const audioEq = document.getElementById('audioEq');
+  const timeReadout = document.getElementById('timeReadout');
+  const stageCode = document.getElementById('stageCode');
+  const stageTitle = document.getElementById('stageTitle');
+  const narrationText = document.getElementById('narrationText');
+  const chapterBar = document.getElementById('chapterBar');
+  const playPauseBtn = document.getElementById('playPauseBtn');
+  const playSvg = document.getElementById('playSvg');
+  const playPauseLabel = document.getElementById('playPauseLabel');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const glossaryBtn = document.getElementById('glossaryBtn');
+  const glossaryModal = document.getElementById('glossaryModal');
+  const closeGlossaryBtn = document.getElementById('closeGlossaryBtn');
+  const spdBtns = Array.from(document.querySelectorAll('.spd-btn'));
+  const chainCards = Array.from(document.querySelectorAll('.step-card'));
+  const filterBtns = Array.from(document.querySelectorAll('.f-btn'));
+
+  function fmt(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+  }
+
+  function setEq(on) {
+    if (on) audioEq.classList.remove('paused');
+    else audioEq.classList.add('paused');
+  }
+
+  function syncAudio(autoPlay) {
+    const src = SCENE_AUDIO[state.sceneIndex];
+    if (!src || src.startsWith('__AUDIO_')) { setEq(false); return; }
+    if (narratorAudio.getAttribute('data-src') !== src) {
+      narratorAudio.setAttribute('data-src', src);
+      narratorAudio.src = src;
+    }
+    narratorAudio.currentTime = Math.min(state.elapsed / 1000, Math.max(0, SCENES[state.sceneIndex].duration / 1000 - 0.1));
+    narratorAudio.playbackRate = state.speed;
+    if (autoPlay && state.voiceEnabled) {
+      const p = narratorAudio.play();
+      if (p && p.then) p.then(() => setEq(true)).catch(() => setEq(false));
+      else setEq(true);
+    } else {
+      narratorAudio.pause();
+      setEq(false);
+    }
+  }
+
+  narratorAudio.addEventListener('ended', () => {
+    if (!state.isPlaying || !state.voiceEnabled) return;
+    if (state.sceneIndex < SCENES.length - 1) goToScene(state.sceneIndex + 1, true);
+    else {
+      state.elapsed = SCENES[state.sceneIndex].duration;
+      state.isPlaying = false;
+      setEq(false);
+      updatePlayBtn();
+      updateBars();
+    }
+  });
+
+  function initChapters() {
+    chapterBar.innerHTML = '';
+    SCENES.forEach((sc, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chap-btn';
+      b.id = 'chapBtn-' + idx;
+      b.innerHTML = '<div class="chap-track"><div id="chapFill-' + idx + '" class="chap-fill"></div></div><span class="chap-lbl">' + sc.shortLabel + '</span>';
+      b.addEventListener('click', () => goToScene(idx, true));
+      chapterBar.appendChild(b);
+    });
+  }
+
+  function initGrid() {
+    const g = document.getElementById('accountGrid');
+    g.innerHTML = '';
+    for (let i = 0; i < 130; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot';
+      g.appendChild(d);
+    }
+    renderGrid('all');
+  }
+
+  function renderGrid(filter) {
+    state.s3Filter = filter;
+    const dots = document.querySelectorAll('#accountGrid .dot');
+    const labels = { all: 'Overlap view', targeted: '130 targeted', tweets: '45 tweeted', dms: '36 DM inboxes', data: '7 data downloaded' };
+    document.getElementById('s3CountPill').textContent = labels[filter] || labels.all;
+    filterBtns.forEach(b => b.classList.toggle('on', b.dataset.impact === filter));
+
+    dots.forEach((dot, i) => {
+      const isTweet = i < 45, isDm = i >= 20 && i < 56, isData = i >= 20 && i < 27;
+      let bg = '#243242', op = '0.9', sc = 'scale(1)';
+      if (filter === 'all') {
+        if (isData) bg = '#eaf3f3';
+        else if (isTweet && isDm) bg = '#f87171';
+        else if (isTweet) bg = '#22c55e';
+        else if (isDm) bg = '#facc15';
+        else { bg = '#334155'; op = '0.6'; }
+      } else if (filter === 'targeted') {
+        bg = '#facc15';
+      } else if (filter === 'tweets') {
+        bg = isTweet ? '#22c55e' : '#151e2b'; op = isTweet ? '1' : '0.4'; sc = isTweet ? 'scale(1.12)' : 'scale(1)';
+      } else if (filter === 'dms') {
+        bg = isDm ? '#f87171' : '#151e2b'; op = isDm ? '1' : '0.4'; sc = isDm ? 'scale(1.12)' : 'scale(1)';
+      } else if (filter === 'data') {
+        bg = isData ? '#eaf3f3' : '#151e2b'; op = isData ? '1' : '0.35'; sc = isData ? 'scale(1.22)' : 'scale(1)';
+      }
+      dot.style.backgroundColor = bg;
+      dot.style.opacity = op;
+      dot.style.transform = sc;
+    });
+  }
+
+  function updateS1(breach) {
+    const lbl = document.getElementById('s1ModeLabel');
+    const lines = document.getElementById('s1Lines');
+    const pulse = document.getElementById('s1Pulse');
+    const rect = document.getElementById('s1CoreRect');
+    const icon = document.getElementById('s1CoreIcon');
+    const badge = document.getElementById('s1CoreBadge');
+    const dots = document.querySelectorAll('.s1-acct-dot');
+    const boxes = document.querySelectorAll('.s1-acct-box');
+    const col = breach ? '#f87171' : '#22c55e';
+
+    lbl.textContent = breach ? 'Compromised reach · stolen master key' : 'Normal reach · front-desk master key';
+    lbl.className = breach ? 'eyebrow red' : 'eyebrow mint';
+    lines.setAttribute('stroke', col);
+    pulse.setAttribute('stroke', col);
+    rect.setAttribute('stroke', col);
+    icon.textContent = breach ? 'Stranger' : '1 Staff Key';
+    badge.textContent = breach ? 'STOLEN ACCESS' : 'AUTHORIZED';
+    badge.setAttribute('fill', col);
+    dots.forEach(d => d.setAttribute('fill', col));
+    boxes.forEach(b => b.setAttribute('stroke', breach ? '#7f1d1d' : '#243242'));
+  }
+
+  function updateS2(idx) {
+    const d = CHAIN_DETAILS[idx] || CHAIN_DETAILS[0];
+    chainCards.forEach((c, i) => {
+      c.classList.remove('lit', 'lit-red');
+      if (i === idx) c.classList.add(d.danger ? 'lit-red' : 'lit');
+    });
+    const ph = document.getElementById('chainIcon0');
+    if (ph) ph.classList.toggle('shake', idx === 0);
+    document.getElementById('s2DetailTitle').textContent = d.title;
+    document.getElementById('s2DetailBody').textContent = d.body;
+    document.getElementById('s2PhaseTag').textContent = d.phase;
+    document.getElementById('s2DetailStrip').className = d.danger ? 'detail-strip danger' : 'detail-strip';
+    const rb = document.getElementById('s2RoleBadge');
+    rb.textContent = 'Step ' + (idx + 1) + ' of 4 · ' + d.phase;
+    rb.className = d.danger ? 'eyebrow red' : 'eyebrow mint';
+  }
+
+  function updateS4(ratio) {
+    document.getElementById('s4TimelineBar').style.width = Math.max(10, Math.min(100, Math.round(ratio * 118))) + '%';
+    document.getElementById('s4Node0').className = 'tl-node lit';
+    document.getElementById('s4Node1').className = ratio >= 0.22 ? 'tl-node lit' : 'tl-node dim';
+    document.getElementById('s4Node2').className = ratio >= 0.45 ? 'tl-node lit-mint' : 'tl-node dim';
+  }
+
+  function updateS6(ratio) {
+    const cfg = [
+      { id: 0, t: 0.16, lbl: 'DENY ✓', cls: 'gate deny' },
+      { id: 1, t: 0.50, lbl: 'DENY ✓', cls: 'gate deny' },
+      { id: 2, t: 0.68, lbl: 'ALLOW ✓', cls: 'gate allow' }
+    ];
+    let done = 0;
+    cfg.forEach(g => {
+      const el = document.getElementById('gate' + g.id);
+      const b = document.getElementById('gateBadge' + g.id);
+      if (ratio >= g.t) { done++; el.className = g.cls; b.textContent = g.lbl; }
+      else { el.className = 'gate wait'; b.textContent = 'TESTING'; }
+    });
+    const dot = document.getElementById('s6StatusDot');
+    const txt = document.getElementById('s6StatusText');
+    if (done === 3) {
+      dot.className = 'status-dot ok';
+      txt.textContent = 'All 3 checks passed (DENY / DENY / ALLOW) — ready for Incident Lead & Service Owner review.';
+    } else {
+      dot.className = 'status-dot';
+      txt.textContent = 'Verifying check ' + (done + 1) + ' of 3 before restoring privileged access...';
+    }
+  }
+
+  function renderHeader() {
+    const sc = SCENES[state.sceneIndex];
+    stageCode.textContent = sc.code;
+    stageCode.className = sc.codeCls;
+    stageTitle.textContent = sc.title;
+    narrationText.textContent = sc.narration;
+    SCENES.forEach((item, idx) => {
+      document.getElementById(item.id).classList.toggle('active', idx === state.sceneIndex);
+      const cb = document.getElementById('chapBtn-' + idx);
+      if (cb) cb.classList.toggle('cur', idx === state.sceneIndex);
+    });
+    updateBars();
+  }
+
+  function updateBars() {
+    const sc = SCENES[state.sceneIndex];
+    const total = (narratorAudio.duration && isFinite(narratorAudio.duration) && state.voiceEnabled) ? narratorAudio.duration * 1000 : sc.duration;
+    timeReadout.textContent = fmt(state.elapsed) + ' / ' + fmt(total);
+    SCENES.forEach((_, idx) => {
+      const f = document.getElementById('chapFill-' + idx);
+      if (!f) return;
+      f.style.width = idx < state.sceneIndex ? '100%' : idx > state.sceneIndex ? '0%' : Math.min(100, (state.elapsed / total) * 100) + '%';
+    });
+  }
+
+  function syncVisuals() {
+    const sc = SCENES[state.sceneIndex];
+    const total = (narratorAudio.duration && isFinite(narratorAudio.duration) && state.voiceEnabled) ? narratorAudio.duration * 1000 : sc.duration;
+    const r = Math.min(1, state.elapsed / Math.max(1000, total));
+    if (state.sceneIndex === 0) updateS1(state.s1BreachManual !== null ? state.s1BreachManual : r >= 0.38);
+    else if (state.sceneIndex === 1) updateS2(state.s2ManualStep !== null ? state.s2ManualStep : Math.min(3, Math.floor(r * 4)));
+    else if (state.sceneIndex === 3) updateS4(r);
+    else if (state.sceneIndex === 5) updateS6(r);
+  }
+
+  function updatePlayBtn() {
+    if (state.isPlaying) {
+      playPauseBtn.className = 'play-btn playing';
+      playSvg.innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+      playPauseLabel.textContent = 'Pause';
+    } else {
+      playPauseBtn.className = 'play-btn';
+      playSvg.innerHTML = '<polygon points="6 4 20 12 6 20 6 4"/>';
+      playPauseLabel.textContent = state.voiceEnabled ? 'Play with Voiceover' : 'Play';
+    }
+  }
+
+  function goToScene(idx, playNow) {
+    state.sceneIndex = (idx + SCENES.length) % SCENES.length;
+    state.elapsed = 0;
+    state.s1BreachManual = null;
+    state.s2ManualStep = null;
+    if (typeof playNow === 'boolean') state.isPlaying = playNow;
+    updatePlayBtn();
+    renderHeader();
+    syncVisuals();
+    syncAudio(state.isPlaying);
+  }
+
+  function tick(ts) {
+    if (state.lastTs === null) state.lastTs = ts;
+    const dt = Math.min(120, ts - state.lastTs);
+    state.lastTs = ts;
+    if (state.isPlaying) {
+      if (state.voiceEnabled && !narratorAudio.paused && isFinite(narratorAudio.currentTime)) {
+        state.elapsed = narratorAudio.currentTime * 1000;
+      } else {
+        state.elapsed += dt * state.speed;
+        const sc = SCENES[state.sceneIndex];
+        if (state.elapsed >= sc.duration) {
+          if (state.sceneIndex < SCENES.length - 1) goToScene(state.sceneIndex + 1, true);
+          else { state.elapsed = sc.duration; state.isPlaying = false; setEq(false); updatePlayBtn(); }
+        }
+      }
+      updateBars();
+      syncVisuals();
+    }
+    state.rafId = requestAnimationFrame(tick);
+  }
+
+  playPauseBtn.addEventListener('click', () => {
+    if (!state.isPlaying && state.sceneIndex === SCENES.length - 1 && state.elapsed >= SCENES[state.sceneIndex].duration - 200) {
+      goToScene(0, true);
+      return;
+    }
+    state.isPlaying = !state.isPlaying;
+    updatePlayBtn();
+    syncAudio(state.isPlaying);
+  });
+  prevBtn.addEventListener('click', () => goToScene(state.sceneIndex - 1, state.isPlaying));
+  nextBtn.addEventListener('click', () => goToScene(state.sceneIndex + 1, state.isPlaying));
+  restartBtn.addEventListener('click', () => goToScene(0, true));
+
+  spdBtns.forEach(b => b.addEventListener('click', () => {
+    state.speed = parseFloat(b.dataset.speed) || 1;
+    narratorAudio.playbackRate = state.speed;
+    spdBtns.forEach(x => x.classList.toggle('on', x === b));
+  }));
+
+  soundBtn.addEventListener('click', () => {
+    state.voiceEnabled = !state.voiceEnabled;
+    soundBtn.textContent = state.voiceEnabled ? 'Voice: On' : 'Voice: Muted';
+    updatePlayBtn();
+    if (state.voiceEnabled && state.isPlaying) syncAudio(true);
+    else { narratorAudio.pause(); setEq(false); }
+  });
+
+  glossaryBtn.addEventListener('click', () => { glossaryModal.hidden = false; closeGlossaryBtn.focus(); });
+  closeGlossaryBtn.addEventListener('click', () => { glossaryModal.hidden = true; });
+  glossaryModal.addEventListener('click', e => { if (e.target === glossaryModal) glossaryModal.hidden = true; });
+
+  document.getElementById('s1ToggleBtn').addEventListener('click', () => {
+    const cur = state.s1BreachManual !== null ? state.s1BreachManual : (state.elapsed / SCENES[0].duration) >= 0.38;
+    state.s1BreachManual = !cur;
+    updateS1(state.s1BreachManual);
+  });
+
+  chainCards.forEach(c => c.addEventListener('click', () => {
+    state.s2ManualStep = parseInt(c.dataset.chain, 10);
+    state.isPlaying = false;
+    narratorAudio.pause();
+    setEq(false);
+    updatePlayBtn();
+    updateS2(state.s2ManualStep);
+  }));
+
+  filterBtns.forEach(b => b.addEventListener('click', () => renderGrid(b.dataset.impact)));
+  document.getElementById('s6RerunBtn').addEventListener('click', () => {
+    state.elapsed = 0;
+    state.isPlaying = true;
+    updatePlayBtn();
+    updateS6(0);
+    syncAudio(true);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !glossaryModal.hidden) { glossaryModal.hidden = true; return; }
+    if (e.code === 'Space') { e.preventDefault(); playPauseBtn.click(); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); nextBtn.click(); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); prevBtn.click(); }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); restartBtn.click(); }
+  });
+
+  try { if (window.self !== window.top) { const bl = document.getElementById('backToCaseLink'); if (bl) bl.style.display = 'none'; } } catch (e) {}
+
+  initChapters();
+  initGrid();
+  renderHeader();
+  syncVisuals();
+  updatePlayBtn();
+  if (state.rafId) cancelAnimationFrame(state.rafId);
+  state.rafId = requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

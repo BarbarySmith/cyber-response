@@ -6,6 +6,8 @@ You play through six short decisions based on what actually happened, then get a
 
 **Live site:** https://barbarysmith.github.io/cyber-response/
 
+**Plain-English Animated Explainer (with female voiceover):** https://barbarysmith.github.io/cyber-response/explainer/ – a 6-scene visual + audio breakdown for non-technical viewers, also accessible directly inside the main walkthrough.
+
 **Beginner activity (CWI 101):** https://barbarysmith.github.io/cyber-response/careers/ – four everyday situations from security jobs, no experience needed.
 
 ## The six steps
@@ -33,3 +35,5 @@ The phone, login pages and addresses are illustrations. The sources don't show t
 - When someone finishes an activity, their answers, score, role, device type (phone or desktop) and an optional first name are sent anonymously to a Google Sheet only Jacob can see. Nothing is sent before the result screen.
 - Works on phones and desktops, and respects reduced-motion settings.
 - Fictional framing, real case. Made for education only.
+
+- **Bonus cartoon short:** `media/session-terminated-cartoon.mp4` plays directly on the debrief screen as a clearly labeled fictional parody.
